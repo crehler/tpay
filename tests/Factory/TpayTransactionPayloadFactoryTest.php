@@ -26,6 +26,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Symfony\Component\EventDispatcher\EventDispatcher;
 
+use function mb_strlen;
 use function str_repeat;
 use function strlen;
 
@@ -96,6 +97,59 @@ final class TpayTransactionPayloadFactoryTest extends TestCase
         self::assertSame(128, strlen($payload['description']));
     }
 
+    public function testPayerAddressCarriesTheTrimmedStreet(): void
+    {
+        $payload = $this->basePayload('74449', '  Testowa 1  ');
+
+        self::assertSame('Testowa 1', $payload['payer']['address']);
+    }
+
+    /**
+     * The SDK rejects a payer address shorter than 3 characters and throws before the request is
+     * sent, which fails BLIK, bank transfer and card alike. An address with no street name holds
+     * just the house number and is perfectly valid, so the field is dropped instead — everything
+     * Tpay actually requires (email, name) still goes out.
+     */
+    #[DataProvider('shortStreetProvider')]
+    public function testPayerAddressIsDroppedWhenTheGatewayWouldRejectIt(string $street): void
+    {
+        $payer = $this->basePayload('74449', $street)['payer'];
+
+        self::assertArrayNotHasKey('address', $payer);
+        self::assertSame('jan@example.com', $payer['email']);
+        self::assertSame('Jan Kowalski', $payer['name']);
+        self::assertSame('Gdańsk', $payer['city']);
+        self::assertSame('80-000', $payer['code']);
+    }
+
+    /**
+     * The gateway measures the limit with strlen(), so a two-character street built from a
+     * multi-byte letter is long enough for it and must not be dropped.
+     */
+    public function testPayerAddressLengthIsMeasuredInBytesLikeTheGateway(): void
+    {
+        $payload = $this->basePayload('74449', 'Ła');
+
+        self::assertSame(2, mb_strlen('Ła'));
+        self::assertSame(3, strlen('Ła'));
+        self::assertSame('Ła', $payload['payer']['address']);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function shortStreetProvider(): array
+    {
+        return [
+            'house number only' => ['61'],
+            'single digit' => ['7'],
+            'placeholder dash' => ['-'],
+            'empty street' => [''],
+            'two characters after trimming' => ['  12  '],
+            'single multi-byte character' => ['Ł'],
+        ];
+    }
+
     /**
      * The paywall method rests entirely on this: a transaction with no `pay` object is what
      * makes Tpay return its own selection page rather than a redirect to one instrument.
@@ -128,12 +182,12 @@ final class TpayTransactionPayloadFactoryTest extends TestCase
     /**
      * @return array<string, mixed>
      */
-    private function basePayload(string $renderedDescription): array
+    private function basePayload(string $renderedDescription, string $street = 'Testowa 1'): array
     {
         $factory = new TpayTransactionPayloadFactory($this->renderer($renderedDescription));
 
         return $factory->createBasePayload(
-            $this->orderTransaction(),
+            $this->orderTransaction($street),
             'https://example.test/return',
             'https://example.test/notify',
         );
@@ -156,7 +210,7 @@ final class TpayTransactionPayloadFactoryTest extends TestCase
         );
     }
 
-    private function orderTransaction(): OrderTransaction
+    private function orderTransaction(string $street = 'Testowa 1'): OrderTransaction
     {
         $order = new Order(
             id: self::ORDER_ID,
@@ -176,7 +230,7 @@ final class TpayTransactionPayloadFactoryTest extends TestCase
                 id: 'b1111100000000000000000000000001',
                 firstName: 'Jan',
                 lastName: 'Kowalski',
-                street: 'Testowa 1',
+                street: $street,
                 city: 'Gdańsk',
                 zipCode: '80-000',
                 countryCode: 'PL',

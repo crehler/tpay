@@ -18,6 +18,7 @@ use Crehler\Tpay\Constant\TpayPayGroup;
 
 use function number_format;
 use function preg_replace;
+use function strlen;
 use function trim;
 
 final readonly class TpayTransactionPayloadFactory
@@ -32,6 +33,16 @@ final readonly class TpayTransactionPayloadFactory
      * @var int
      */
     private const DESCRIPTION_MAX_LENGTH = 128;
+
+    /**
+     * Shortest payer address Tpay accepts — see the SDK's
+     * Tpay\OpenApi\Model\Fields\Payer\Address, validated through
+     * FieldValidator::isTooShort(), which uses strlen(), so the limit counts
+     * BYTES, not characters.
+     *
+     * @var int
+     */
+    private const PAYER_ADDRESS_MIN_LENGTH = 3;
 
     public function __construct(
         private TransactionDescriptionRenderer $descriptionRenderer,
@@ -178,8 +189,14 @@ final readonly class TpayTransactionPayloadFactory
             $payer['phone'] = $phone;
         }
 
-        if ($billing->street !== null && $billing->street !== '') {
-            $payer['address'] = $billing->street;
+        // The SDK validates this field with minLength 3 (Tpay\OpenApi\Model\Fields\Payer\Address)
+        // and throws before the request is sent, which fails every payment method for the order.
+        // A street shorter than that is not necessarily a broken address — one with no street
+        // name holds just the house number — so the field is dropped rather than blocking the
+        // payment: Tpay requires only `email` and `name` in the payer object.
+        $street = trim($billing->street);
+        if (strlen($street) >= self::PAYER_ADDRESS_MIN_LENGTH) {
+            $payer['address'] = $street;
         }
 
         if ($billing->city !== null && $billing->city !== '') {
