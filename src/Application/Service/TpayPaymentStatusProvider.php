@@ -14,10 +14,10 @@ namespace Crehler\Tpay\Application\Service;
 use Crehler\PaymentBundle\Application\Port\Driven\PaymentGatewayStatusProviderInterface;
 use Crehler\PaymentBundle\Domain\Constant\PaymentCustomFields;
 use Crehler\PaymentBundle\Domain\ValueObjects\PaymentStatus;
-use Crehler\PaymentBundle\Shared\EnhancedLogger;
 use Crehler\Tpay\Enums\TpayApiTransactionStatus;
 use Crehler\Tpay\Handler\{BankHandler, BlikHandler, CardHandler, TpayHandler};
 use Crehler\Tpay\Infrastructure\Client\TpayClientFactory;
+use Crehler\Tpay\Infrastructure\Logger\TpayLogger;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 use Throwable;
@@ -36,7 +36,7 @@ final readonly class TpayPaymentStatusProvider implements PaymentGatewayStatusPr
 
     public function __construct(
         private TpayClientFactory $tpayClientFactory,
-        private EnhancedLogger $logger,
+        private TpayLogger $logger,
     ) {
     }
 
@@ -82,7 +82,7 @@ final readonly class TpayPaymentStatusProvider implements PaymentGatewayStatusPr
             $this->logger->error('Failed to get Tpay payment status', [
                 'orderTransactionId' => $orderTransaction->getId(),
                 'gatewayPaymentId' => $gatewayPaymentId,
-                'exception' => $e->getMessage(),
+                'exception' => $e,
             ]);
 
             return null;

@@ -11,48 +11,39 @@ declare(strict_types=1);
 
 namespace Crehler\Tpay\Api\Controller;
 
-use Crehler\PaymentBundle\Application\Service\StoredCardService;
-use Shopware\Core\System\SalesChannel\SalesChannelContext;
+use Crehler\PaymentBundle\Infrastructure\StoreApi\CustomerSavedCard\Abstract\AbstractSavedCardDeleteRoute;
+use Shopware\Core\PlatformRequest;
+use Shopware\Core\System\SalesChannel\{NoContentResponse, SalesChannelContext};
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\DependencyInjection\Attribute\Autoconfigure;
-use Symfony\Component\HttpFoundation\{JsonResponse, Response};
 use Symfony\Component\Routing\Attribute\Route;
 
+/**
+ * @deprecated Legacy Tpay-specific alias kept for backward compatibility of existing clients.
+ *             Use DELETE /store-api/cr/payment/saved-card/{id} (operationId crehlerSavedCardDelete)
+ *             from crehler/payment-bundle. Ownership checks and error codes are delegated to it.
+ */
 #[Route(defaults: ['_routeScope' => ['store-api']])]
 #[Autoconfigure(public: true)]
 class SavedCardController extends AbstractController
 {
     public function __construct(
-        private readonly StoredCardService $savedCardService,
+        private readonly AbstractSavedCardDeleteRoute $savedCardDeleteRoute,
     ) {
     }
 
     #[Route(
         path: '/store-api/cr/tpay/saved-card/{id}',
         name: 'store-api.cr.tpay.saved-card.delete',
-        defaults: ['_loginRequired' => true],
+        requirements: ['id' => '[0-9a-fA-F]{32}'],
+        defaults: [
+            PlatformRequest::ATTRIBUTE_LOGIN_REQUIRED => true,
+            PlatformRequest::ATTRIBUTE_NO_STORE => true,
+        ],
         methods: ['DELETE']
     )]
-    public function delete(string $id, SalesChannelContext $context): JsonResponse
+    public function delete(string $id, SalesChannelContext $context): NoContentResponse
     {
-        $customer = $context->getCustomer();
-
-        if ($customer === null || $customer->getGuest()) {
-            return new JsonResponse(['error' => 'Not authenticated'], Response::HTTP_FORBIDDEN);
-        }
-
-        $card = $this->savedCardService->findById($id, $context->getContext());
-
-        if ($card === null) {
-            return new JsonResponse(['error' => 'Card not found'], Response::HTTP_NOT_FOUND);
-        }
-
-        if ($card->getCustomerId() !== $customer->getId() || $card->getSalesChannelId() !== $context->getSalesChannelId()) {
-            return new JsonResponse(['error' => 'Card not found'], Response::HTTP_NOT_FOUND);
-        }
-
-        $this->savedCardService->delete($id, $context->getContext());
-
-        return new JsonResponse(null, Response::HTTP_NO_CONTENT);
+        return $this->savedCardDeleteRoute->delete($id, $context);
     }
 }

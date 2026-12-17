@@ -13,7 +13,7 @@ namespace Crehler\Tpay\Connection;
 
 use Crehler\PaymentBundle\Application\DTO\Connection\ConnectionCheckResult;
 use Crehler\PaymentBundle\Infrastructure\Connection\AbstractGatewayConnectionChecker;
-use Crehler\PaymentBundle\Shared\EnhancedLogger;
+use Crehler\Tpay\Infrastructure\Logger\{TpayLogger, TpaySdkLogger};
 use Psr\Cache\CacheItemPoolInterface;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Throwable;
@@ -36,7 +36,8 @@ final class TpayConnectionChecker extends AbstractGatewayConnectionChecker
     public function __construct(
         SystemConfigService $systemConfigService,
         private readonly CacheItemPoolInterface $cachePool,
-        private readonly EnhancedLogger $logger,
+        private readonly TpayLogger $logger,
+        private readonly TpaySdkLogger $sdkLogger,
     ) {
         parent::__construct($systemConfigService);
     }
@@ -53,6 +54,8 @@ final class TpayConnectionChecker extends AbstractGatewayConnectionChecker
         }
 
         try {
+            $this->sdkLogger->register();
+
             $api = new TpayApi(
                 cache: new Cache(cacheItemPool: $this->cachePool),
                 clientId: $clientId,
@@ -66,7 +69,7 @@ final class TpayConnectionChecker extends AbstractGatewayConnectionChecker
             // admin UI (it can carry endpoint/credential-validation fragments).
             $this->logger->error('Tpay connection test failed', [
                 'environment' => $environment,
-                'exception' => $e->getMessage(),
+                'exception' => $e,
             ]);
 
             return ConnectionCheckResult::failure('Żądanie do API Tpay nie powiodło się. Sprawdź dane dostępowe i spróbuj ponownie.');

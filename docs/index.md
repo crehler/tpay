@@ -28,7 +28,7 @@ BLIK (w tym Level 0), karty z formularzem w checkout, pay-by-link, raty oraz zwr
 
 ## Wymagania (skrót)
 
-Shopware **6.6/6.7**, PHP **8.2–8.5**, aktywne konto Tpay z **Open API**, waluta **PLN**. Szczegóły i instalacja: **[Instalacja](instalacja.md)**.
+Shopware **6.7** (od 6.7.1), PHP **8.2-8.5**, aktywne konto Tpay z **Open API**, waluta **PLN**. Szczegóły i instalacja: **[Instalacja](instalacja.md)**.
 
 ---
 

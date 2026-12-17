@@ -13,9 +13,9 @@ namespace Crehler\Tpay\Services;
 
 use Crehler\PaymentBundle\Domain\Enum\PaymentType;
 use Crehler\PaymentBundle\Infrastructure\Provider\{AbstractPaymentSubMethodProvider, RawSubMethod};
-use Crehler\PaymentBundle\Shared\EnhancedLogger;
 use Crehler\Tpay\Constant\TpayPayGroup;
 use Crehler\Tpay\Infrastructure\Client\TpayClientFactory;
+use Crehler\Tpay\Infrastructure\Logger\TpayLogger;
 use Shopware\Core\Checkout\Payment\PaymentMethodEntity;
 use Shopware\Core\System\SalesChannel\SalesChannelContext;
 use Throwable;
@@ -36,7 +36,7 @@ final class TpayPaymentSubMethodsService extends AbstractPaymentSubMethodProvide
 
     public function __construct(
         private readonly TpayClientFactory $tpayClientFactory,
-        private readonly EnhancedLogger $logger,
+        private readonly TpayLogger $logger,
     ) {
     }
 

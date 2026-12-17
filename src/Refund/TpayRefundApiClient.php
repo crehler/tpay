@@ -11,7 +11,7 @@ declare(strict_types=1);
 
 namespace Crehler\Tpay\Refund;
 
-use Crehler\PaymentBundle\Shared\EnhancedLogger;
+use Crehler\Tpay\Infrastructure\Logger\TpayLogger;
 use DateTimeImmutable;
 use Throwable;
 use Tpay\OpenApi\Api\ApiAction;
@@ -36,7 +36,7 @@ final class TpayRefundApiClient
     private const NON_COUNTED_REFUND_STATUSES = ['cancel'];
 
     public function __construct(
-        private readonly EnhancedLogger $logger,
+        private readonly TpayLogger $logger,
     ) {
     }
 
@@ -129,7 +129,7 @@ final class TpayRefundApiClient
                 'from' => $query['from'],
                 'to' => $query['to'],
                 'page' => $page,
-                'exception' => $e->getMessage(),
+                'exception' => $e,
             ]);
 
             throw $e;

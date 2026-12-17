@@ -14,9 +14,9 @@ namespace Crehler\Tpay\Application\Service;
 use Crehler\PaymentBundle\Application\DTO\GatewayDetails\{GatewayPaymentDetails, GatewayRefundSummary, GatewayStatusLevel};
 use Crehler\PaymentBundle\Application\Port\Driven\GatewayPaymentDetailsProviderInterface;
 use Crehler\PaymentBundle\Domain\Constant\PaymentCustomFields;
-use Crehler\PaymentBundle\Shared\EnhancedLogger;
 use Crehler\Tpay\Handler\{BankHandler, BlikHandler, CardHandler, TpayHandler};
 use Crehler\Tpay\Infrastructure\Client\TpayClientFactory;
+use Crehler\Tpay\Infrastructure\Logger\TpayLogger;
 use Crehler\Tpay\Refund\{TpayRefundApiClient, TpayRefundStatusMapper};
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Throwable;
@@ -38,7 +38,7 @@ final readonly class TpayGatewayDetailsProvider implements GatewayPaymentDetails
     public function __construct(
         private TpayClientFactory $tpayClientFactory,
         private TpayRefundApiClient $refundApiClient,
-        private EnhancedLogger $logger,
+        private TpayLogger $logger,
     ) {
     }
 
@@ -80,7 +80,7 @@ final readonly class TpayGatewayDetailsProvider implements GatewayPaymentDetails
             $this->logger->error('Failed to load Tpay gateway details', [
                 'orderTransactionId' => $orderTransaction->getId(),
                 'gatewayId' => $gatewayId,
-                'exception' => $e->getMessage(),
+                'exception' => $e,
             ]);
 
             return null;

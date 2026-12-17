@@ -1,0 +1,4 @@
+monolog:
+    handlers:
+        crehler_tpay:
+            level: debug

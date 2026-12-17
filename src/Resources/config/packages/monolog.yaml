@@ -1,9 +1,9 @@
 monolog:
-    channels: ['tpay']
+    channels: ['crehler_tpay']
     handlers:
-        tpay:
+        crehler_tpay:
             type: rotating_file
-            path: '%kernel.logs_dir%/tpay_%kernel.environment%.log'
-            level: debug
-            channels: ['tpay']
-            max_files: 7
+            path: '%kernel.logs_dir%/crehler/tpay.log'
+            level: info
+            max_files: 14
+            channels: ['crehler_tpay']

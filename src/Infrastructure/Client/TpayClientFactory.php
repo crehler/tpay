@@ -12,7 +12,7 @@ declare(strict_types=1);
 namespace Crehler\Tpay\Infrastructure\Client;
 
 use Crehler\PaymentBundle\Infrastructure\Client\AbstractGatewayClientFactory;
-use Crehler\PaymentBundle\Shared\EnhancedLogger;
+use Crehler\Tpay\Infrastructure\Logger\{TpayLogger, TpaySdkLogger};
 use Psr\Cache\CacheItemPoolInterface;
 use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Tpay\OpenApi\Api\TpayApi;
@@ -34,7 +34,8 @@ final class TpayClientFactory extends AbstractGatewayClientFactory
     public function __construct(
         SystemConfigService $systemConfigService,
         private readonly CacheItemPoolInterface $cachePool,
-        private readonly EnhancedLogger $logger,
+        private readonly TpayLogger $logger,
+        private readonly TpaySdkLogger $sdkLogger,
     ) {
         parent::__construct($systemConfigService);
     }
@@ -53,6 +54,10 @@ final class TpayClientFactory extends AbstractGatewayClientFactory
             'clientSecretLength' => mb_strlen($clientSecret),
             'expectedApiUrl' => !$sandbox ? 'https://api.tpay.com' : 'https://openapi.sandbox.tpay.com',
         ]);
+
+        // Before the SDK logs anything: otherwise it writes bearer tokens and
+        // client secrets unmasked to its own vendor log file.
+        $this->sdkLogger->register();
 
         return new TpayApi(
             cache: new Cache(cacheItemPool: $this->cachePool),

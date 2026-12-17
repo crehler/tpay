@@ -17,19 +17,22 @@ use Crehler\PaymentBundle\Domain\ValueObjects\RefundStatus;
 use Crehler\Tpay\Constant\CustomFields;
 use Crehler\Tpay\Infrastructure\Client\TpayClientFactory;
 use Crehler\Tpay\Refund\TpayRefundApiClient;
+use Psr\Log\LoggerInterface;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\Framework\Context;
 use Shopware\Core\Framework\DataAbstractionLayer\EntityRepository;
-use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
+use Shopware\Core\Framework\DataAbstractionLayer\Search\{Criteria, EntitySearchResult};
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\{EqualsFilter, MultiFilter, NotFilter};
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
-use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Input\{InputInterface, InputOption};
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Throwable;
 
+use function array_slice;
+use function count;
 use function is_numeric;
 use function round;
 use function sprintf;
@@ -42,7 +45,9 @@ use function trim;
  * and falls back to the legacy custom-field amount when the API returns nothing.
  *
  * Re-running is safe: refunds are deduplicated by gateway refund id (externalReference)
- * inside RefundSynchronizer.
+ * inside RefundSynchronizer. The capture each refund hangs on is ensured per transaction
+ * (normally already created by crehler:tpay:migrate-legacy-captures). --dry-run only
+ * reports what would be processed: no Tpay API call, no capture, no refund is written.
  */
 #[AsCommand(
     name: 'crehler:tpay:migrate-refunds',
@@ -57,8 +62,20 @@ final class MigrateTpayRefundsCommand extends Command
         private readonly TpayRefundApiClient $apiClient,
         private readonly CaptureManager $captureManager,
         private readonly RefundSynchronizer $refundSynchronizer,
+        #[Autowire(service: 'monolog.logger.crehler_tpay')]
+        private readonly LoggerInterface $logger,
     ) {
         parent::__construct();
+    }
+
+    protected function configure(): void
+    {
+        $this->addOption(
+            'dry-run',
+            null,
+            InputOption::VALUE_NONE,
+            'Only report how many transactions would be processed and 3 sample ids; no Tpay API call, no writes',
+        );
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -67,13 +84,18 @@ final class MigrateTpayRefundsCommand extends Command
         $context = Context::createDefaultContext();
 
         $transactions = $this->loadRefundedTransactions($context);
-        $io->title(sprintf('Migrating Tpay refunds for %d transaction(s)', $transactions->count()));
+
+        if ((bool) $input->getOption('dry-run')) {
+            return $this->dryRun($io, $transactions);
+        }
+
+        $io->title(sprintf('Migrating Tpay refunds for %d transaction(s)', $transactions->getEntities()->count()));
 
         $migrated = 0;
         $skipped = 0;
 
         /** @var OrderTransactionEntity $transaction */
-        foreach ($transactions as $transaction) {
+        foreach ($transactions->getEntities() as $transaction) {
             $customFields = $transaction->getCustomFields() ?? [];
             $tpayTransactionId = $customFields[PaymentCustomFields::GATEWAY_PAYMENT_ID] ?? null;
             if ($tpayTransactionId === null) {
@@ -92,6 +114,49 @@ final class MigrateTpayRefundsCommand extends Command
         }
 
         $io->success(sprintf('Done. Refund entities ensured: %d, transactions skipped: %d', $migrated, $skipped));
+
+        return Command::SUCCESS;
+    }
+
+    private function dryRun(SymfonyStyle $io, EntitySearchResult $transactions): int
+    {
+        $withoutGatewayId = 0;
+        $withCapture = 0;
+        $candidates = [];
+
+        /** @var OrderTransactionEntity $transaction */
+        foreach ($transactions->getEntities() as $transaction) {
+            if ((($transaction->getCustomFields() ?? [])[PaymentCustomFields::GATEWAY_PAYMENT_ID] ?? null) === null) {
+                ++$withoutGatewayId;
+                continue;
+            }
+
+            if ($transaction->getCaptures()?->count() > 0) {
+                ++$withCapture;
+            }
+            $candidates[] = $transaction->getId();
+        }
+
+        $stats = [
+            'withRefundCustomFields' => $transactions->getEntities()->count(),
+            'skippedWithoutGatewayId' => $withoutGatewayId,
+            'toProcess' => count($candidates),
+            'toProcessWithCapture' => $withCapture,
+            'toProcessWithoutCapture' => count($candidates) - $withCapture,
+        ];
+        $sample = array_slice($candidates, 0, 3);
+
+        $io->title('Tpay refund migration (dry run)');
+        $io->definitionList(
+            ['Transactions with legacy refund custom fields' => (string) $stats['withRefundCustomFields']],
+            ['… skipped: no crehler_payment_gateway_id' => (string) $stats['skippedWithoutGatewayId']],
+            ['… to process (Tpay API is queried per transaction)' => (string) $stats['toProcess']],
+            ['… of which already have a capture' => (string) $stats['toProcessWithCapture']],
+            ['… of which would get a capture first' => (string) $stats['toProcessWithoutCapture']],
+        );
+        $io->listing($sample === [] ? ['(none)'] : $sample);
+        $io->note('Dry run — Tpay API not called, no rows were changed.');
+        $this->logger->info('Tpay refund migration: dry run', $stats + ['sample' => $sample]);
 
         return Command::SUCCESS;
     }
@@ -165,7 +230,7 @@ final class MigrateTpayRefundsCommand extends Command
         };
     }
 
-    private function loadRefundedTransactions(Context $context): \Shopware\Core\Framework\DataAbstractionLayer\Search\EntitySearchResult
+    private function loadRefundedTransactions(Context $context): EntitySearchResult
     {
         $criteria = new Criteria();
         $criteria->addAssociation('order');

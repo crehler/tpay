@@ -16,9 +16,9 @@ use Crehler\PaymentBundle\Domain\Constant\PaymentCustomFields;
 use Crehler\PaymentBundle\Domain\Event\PaymentNotificationReceivedEvent;
 use Crehler\PaymentBundle\Domain\ValueObjects\{RefundStatus, TransactionStateTransition};
 use Crehler\PaymentBundle\Infrastructure\Subscriber\AbstractPaymentNotificationSubscriber;
-use Crehler\PaymentBundle\Shared\EnhancedLogger;
 use Crehler\Tpay\Enums\TpayTransactionStatus;
 use Crehler\Tpay\Infrastructure\Client\TpayClientFactory;
+use Crehler\Tpay\Infrastructure\Logger\{TpayLogger, TpaySdkLogger};
 use Psr\Cache\CacheItemPoolInterface;
 use Shopware\Core\Checkout\Order\Aggregate\OrderTransaction\OrderTransactionEntity;
 use Shopware\Core\Framework\Context;
@@ -27,20 +27,23 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Criteria;
 use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Shopware\Core\Framework\Uuid\Uuid;
 use Throwable;
-use Tpay\OpenApi\Utilities\{Cache, CacheCertificateProvider, Logger};
+use Tpay\OpenApi\Utilities\{Cache, CacheCertificateProvider};
 use Tpay\OpenApi\Webhook\JWSVerifiedPaymentNotification;
+
+use function round;
 
 class TpayNotificationSubscriber extends AbstractPaymentNotificationSubscriber
 {
     public function __construct(
         TransactionStateApplier $transactionStateApplier,
-        EnhancedLogger $logger,
+        TpayLogger $logger,
         private readonly TpayClientFactory $tpayClientFactory,
         private readonly CacheItemPoolInterface $cachePool,
         private readonly EntityRepository $orderTransactionRepository,
         private readonly StoredCardService $savedCardService,
         private readonly RefundSynchronizer $refundSynchronizer,
         private readonly OrderTransactionSalesChannelResolver $salesChannelResolver,
+        private readonly TpaySdkLogger $sdkLogger,
     ) {
         parent::__construct($transactionStateApplier, $logger);
     }
@@ -76,7 +79,7 @@ class TpayNotificationSubscriber extends AbstractPaymentNotificationSubscriber
      * (Tpay\OpenApi\Webhook\JWSVerifiedPaymentNotification): mandatory JWS signature
      * (RFC 7515, certificate chain) plus the MD5 checksum for standard payment
      * notifications. The SDK is wired with our Shopware PSR-6 cache (certificate
-     * caching) and our EnhancedLogger (PSR-3).
+     * caching) and TpaySdkLogger (PSR-3, masks secrets).
      *
      * NOTE: JWSVerifiedPaymentNotification reads the raw body and the
      * x-jws-signature header from PHP superglobals / getallheaders() internally —
@@ -98,7 +101,7 @@ class TpayNotificationSubscriber extends AbstractPaymentNotificationSubscriber
             : null;
 
         try {
-            Logger::setLogger($this->logger);
+            $this->sdkLogger->register();
 
             $certificateProvider = new CacheCertificateProvider(
                 new Cache(cacheItemPool: $this->cachePool),
@@ -116,7 +119,7 @@ class TpayNotificationSubscriber extends AbstractPaymentNotificationSubscriber
             return true;
         } catch (Throwable $e) {
             $this->logger->error('Tpay notification verification failed', [
-                'exception' => $e->getMessage(),
+                'exception' => $e,
                 'tr_id' => $event->request->request->get('tr_id', 'unknown'),
             ]);
 
@@ -141,7 +144,7 @@ class TpayNotificationSubscriber extends AbstractPaymentNotificationSubscriber
             $criteria->addAssociation('order.orderCustomer');
 
             /** @var OrderTransactionEntity|null $orderTransaction */
-            $orderTransaction = $this->orderTransactionRepository->search($criteria, $context)->first();
+            $orderTransaction = $this->orderTransactionRepository->search($criteria, $context)->getEntities()->first();
         }
 
         // Fallback: by the Tpay transaction id stored on custom fields.
@@ -149,7 +152,7 @@ class TpayNotificationSubscriber extends AbstractPaymentNotificationSubscriber
             $fallback = new Criteria();
             $fallback->addAssociation('order.orderCustomer');
             $fallback->addFilter(new EqualsFilter('customFields.' . PaymentCustomFields::GATEWAY_PAYMENT_ID, $trId));
-            $orderTransaction = $this->orderTransactionRepository->search($fallback, $context)->first();
+            $orderTransaction = $this->orderTransactionRepository->search($fallback, $context)->getEntities()->first();
 
             if ($orderTransaction !== null) {
                 $this->logger->info('Tpay: order transaction found via gatewayPaymentId fallback', [
@@ -184,7 +187,9 @@ class TpayNotificationSubscriber extends AbstractPaymentNotificationSubscriber
         }
 
         return match ($tpayStatus) {
-            TpayTransactionStatus::TRUE => TransactionStateTransition::PAID,
+            TpayTransactionStatus::TRUE => $this->isPaidPartially($event, $orderTransaction)
+                ? TransactionStateTransition::PAID_PARTIALLY
+                : TransactionStateTransition::PAID,
             TpayTransactionStatus::CHARGEBACK => TransactionStateTransition::REFUNDED,
             // FALSE and unknown statuses both cancel.
             default => TransactionStateTransition::CANCELLED,
@@ -204,6 +209,24 @@ class TpayNotificationSubscriber extends AbstractPaymentNotificationSubscriber
         if ($transition === TransactionStateTransition::REFUNDED) {
             $this->syncChargebackRefund($event, $orderTransaction, $context);
         }
+    }
+
+    private function isPaidPartially(PaymentNotificationReceivedEvent $event, OrderTransactionEntity $orderTransaction): bool
+    {
+        $paidMinor = (int) round((float) $event->request->request->get('tr_paid', '0') * 100);
+        $amountMinor = (int) round($orderTransaction->getAmount()->getTotalPrice() * 100);
+        $paidPartially = $paidMinor < $amountMinor || $event->request->request->get('tr_error') === 'surcharge';
+
+        if ($paidPartially) {
+            $this->logger->warning('Tpay: paid amount lower than the transaction amount, booking paid_partially', [
+                'orderTransactionId' => $orderTransaction->getId(),
+                'paidMinor' => $paidMinor,
+                'amountMinor' => $amountMinor,
+                'tr_error' => $event->request->request->get('tr_error'),
+            ]);
+        }
+
+        return $paidPartially;
     }
 
     private function syncChargebackRefund(

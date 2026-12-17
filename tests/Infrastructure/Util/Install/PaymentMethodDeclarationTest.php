@@ -14,7 +14,8 @@ namespace Crehler\Tpay\Tests\Infrastructure\Util\Install;
 use Crehler\PaymentBundle\Domain\Enum\PaymentType;
 use Crehler\PaymentBundle\Infrastructure\Handler\AbstractPaymentMethodHandler;
 use Crehler\PaymentBundle\Infrastructure\Util\Lifecycle\ShopwarePaymentMethod;
-use Crehler\PaymentBundle\Shared\EnhancedLogger;
+use Crehler\Tpay\Infrastructure\Logger\TpayLogger;
+use Crehler\Tpay\Infrastructure\Logger\TpaySdkLogger;
 use Crehler\Tpay\Constant\Methods;
 use Crehler\Tpay\Handler\{BankHandler, BlikHandler, CardHandler, TpayHandler};
 use Crehler\Tpay\Infrastructure\Client\TpayClientFactory;
@@ -166,9 +167,10 @@ final class PaymentMethodDeclarationTest extends TestCase
                 new TpayClientFactory(
                     self::createStub(SystemConfigService::class),
                     new ArrayAdapter(),
-                    new EnhancedLogger(new NullLogger()),
+                    new TpayLogger(new NullLogger()),
+                    new TpaySdkLogger(new TpayLogger(new NullLogger())),
                 ),
-                new EnhancedLogger(new NullLogger()),
+                new TpayLogger(new NullLogger()),
             ))->supportedPaymentTypes(),
         );
     }

@@ -16,8 +16,8 @@ use Crehler\PaymentBundle\Application\Port\Driven\{OrderTransactionRepositoryInt
 use Crehler\PaymentBundle\Application\Service\{CaptureManager, RefundSynchronizer};
 use Crehler\PaymentBundle\Domain\Exception\GatewayConfigurationException;
 use Crehler\PaymentBundle\Infrastructure\Configuration\RefundReconciliationCursorStore;
-use Crehler\PaymentBundle\Shared\EnhancedLogger;
 use Crehler\Tpay\Infrastructure\Client\TpayClientFactory;
+use Crehler\Tpay\Infrastructure\Logger\TpayLogger;
 use DateInterval;
 use DateTimeImmutable;
 use Shopware\Core\Framework\Context;
@@ -27,6 +27,7 @@ use Shopware\Core\Framework\DataAbstractionLayer\Search\Filter\EqualsFilter;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Throwable;
 
+use function array_keys;
 use function count;
 use function round;
 use function sprintf;
@@ -56,7 +57,7 @@ final class TpayRefundReconciliationProvider implements RefundReconciliationProv
         private readonly OrderTransactionRepositoryInterface $orderTransactionRepository,
         private readonly CaptureManager $captureManager,
         private readonly RefundSynchronizer $refundSynchronizer,
-        private readonly EnhancedLogger $logger,
+        private readonly TpayLogger $logger,
     ) {
     }
 
@@ -87,7 +88,7 @@ final class TpayRefundReconciliationProvider implements RefundReconciliationProv
                 $errors[] = sprintf('%s: %s', $accountIdentity, $e->getMessage());
                 $this->logger->error('Tpay refund reconciliation: account failed', [
                     'account' => $accountIdentity,
-                    'exception' => $e->getMessage(),
+                    'exception' => $e,
                 ]);
             }
         }
@@ -186,7 +187,10 @@ final class TpayRefundReconciliationProvider implements RefundReconciliationProv
 
         $tpayTransactionId = $row['transactionId'] ?? $row['transaction_id'] ?? null;
         if ($tpayTransactionId === null || $tpayTransactionId === '') {
-            $this->logger->warning('Tpay refund reconciliation: row without transactionId, skipping', ['row' => $row]);
+            $this->logger->warning('Tpay refund reconciliation: row without transactionId, skipping', [
+                'refundId' => $row['id'] ?? $row['refundId'] ?? null,
+                'rowKeys' => array_keys($row),
+            ]);
 
             return SyncOutcome::SKIPPED;
         }

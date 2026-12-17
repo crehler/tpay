@@ -10,9 +10,9 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Shopware-6.6%20%7C%206.7-189EFF?logo=shopware&logoColor=white" alt="Shopware 6.6 | 6.7">
+  <img src="https://img.shields.io/badge/Shopware-6.7-189EFF?logo=shopware&logoColor=white" alt="Shopware 6.7">
   <img src="https://img.shields.io/badge/PHP-8.2%20–%208.5-777BB4?logo=php&logoColor=white" alt="PHP 8.2 – 8.5">
-  <img src="https://img.shields.io/badge/wersja-6.0-success" alt="Wersja 6.0">
+  <img src="https://img.shields.io/badge/wersja-6.7-success" alt="Wersja 6.7">
 </p>
 
 ---
@@ -49,7 +49,7 @@ Shopware działa też w modelu **headless** — całą logikę sklepu udostępni
 
 | Komponent | Wersja |
 |---|---|
-| Shopware | 6.6.x lub 6.7.x |
+| Shopware | 6.7.1 lub nowszy (linia 6.7) |
 | PHP | 8.2, 8.3, 8.4 lub 8.5 |
 | Konto Tpay | aktywne konto z dostępem do **Open API** |
 | Waluta | sklep musi obsługiwać **PLN** |

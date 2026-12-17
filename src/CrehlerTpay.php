@@ -15,13 +15,8 @@ use Crehler\PaymentBundle\PaymentPluginBootstrap;
 use Shopware\Core\Framework\Parameter\AdditionalBundleParameters;
 use Shopware\Core\Framework\Plugin;
 use Shopware\Core\Framework\Plugin\Context\{ActivateContext, DeactivateContext, InstallContext, UninstallContext, UpdateContext};
-use Symfony\Component\Config\FileLocator;
-use Symfony\Component\Config\Loader\{DelegatingLoader, LoaderResolver};
 use Symfony\Component\DependencyInjection\ContainerBuilder;
-use Symfony\Component\DependencyInjection\Loader\{DirectoryLoader, GlobFileLoader, YamlFileLoader};
 use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
-
-use function rtrim;
 
 /**
  * Tpay Payment Plugin for Shopware 6.
@@ -58,15 +53,8 @@ class CrehlerTpay extends Plugin
     {
         parent::build($container);
 
-        $locator = new FileLocator('Resources/config');
-        $resolver = new LoaderResolver([
-            new YamlFileLoader($container, $locator),
-            new GlobFileLoader($container, $locator),
-            new DirectoryLoader($container, $locator),
-        ]);
-        $configLoader = new DelegatingLoader($resolver);
-        $confDir = rtrim($this->getPath(), '/') . '/Resources/config';
-        $configLoader->load($confDir . '/{packages}/*.yaml', 'glob');
+        // loads Resources/config/packages/*.yaml (+ packages/<env>/*.yaml): own monolog channel crehler_tpay
+        $this->buildDefaultConfig($container);
     }
 
     public function install(InstallContext $installContext): void

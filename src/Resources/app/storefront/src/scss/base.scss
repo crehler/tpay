@@ -22,7 +22,7 @@
     justify-content: center;
     width: 36px;
     height: 36px;
-    border-radius: 6px;
+    border-radius: $border-radius;
     background: var(--payment-submethod-bg-hover);
     color: var(--payment-submethod-border-selected);
 
@@ -40,12 +40,12 @@
 
   .tpay-card-header-title {
     font-size: 15px;
-    color: #111827;
+    color: $headings-color;
   }
 
   .tpay-card-header-subtitle {
-    font-size: 12px;
-    color: #6c757d;
+    font-size: $font-size-sm;
+    color: $body-secondary-color;
     margin-top: 2px;
   }
 }
@@ -56,8 +56,8 @@
   .tpay-saved-cards-label {
     display: block;
     font-weight: 600;
-    font-size: 14px;
-    color: #374151;
+    font-size: $font-size-base;
+    color: $body-color;
     margin-bottom: 6px;
   }
 
@@ -67,11 +67,11 @@
     gap: 8px;
     width: 100%;
     text-align: left;
-    background: #ffffff;
+    background: $white;
     border: 1px solid var(--payment-submethod-border);
-    border-radius: 6px;
+    border-radius: $border-radius;
     padding: 10px 12px;
-    font-size: 14px;
+    font-size: $font-size-base;
     font-weight: 400;
     line-height: 1.4;
     transition: border-color var(--payment-submethod-transition),
@@ -101,8 +101,8 @@
     gap: 8px;
     min-width: 0;
     flex: 1 1 auto;
-    color: #374151;
-    font-size: 14px;
+    color: $body-color;
+    font-size: $font-size-base;
     font-weight: 400;
 
     .saved-card-placeholder,
@@ -115,7 +115,7 @@
 
   .dropdown-menu {
     width: 100%;
-    border-radius: 6px;
+    border-radius: $border-radius;
     border-color: var(--payment-submethod-border);
     padding: 4px;
   }
@@ -125,7 +125,7 @@
     align-items: center;
     gap: 8px;
     padding: 8px 10px;
-    border-radius: 4px;
+    border-radius: $border-radius-sm;
 
     &:hover {
       background: var(--payment-submethod-bg-hover);
@@ -136,17 +136,17 @@
 .tpay-card-data {
   .form-label {
     font-weight: 600;
-    font-size: 13px;
-    color: #374151;
+    font-size: $font-size-base;
+    color: $body-color;
     margin-bottom: 4px;
   }
 
   .form-control,
   .form-select {
-    border-radius: 6px;
+    border-radius: $border-radius;
     border: 1px solid var(--payment-submethod-border);
     padding: 10px 12px;
-    font-size: 14px;
+    font-size: $font-size-base;
     transition: border-color var(--payment-submethod-transition),
                 box-shadow var(--payment-submethod-transition);
 
@@ -161,13 +161,13 @@
     }
 
     &::placeholder {
-      color: #9ca3af;
+      color: $input-placeholder-color;
     }
   }
 
   [data-tpay-error-container] {
     color: #b42318;
-    font-size: 12px;
+    font-size: $font-size-sm;
     margin-top: 4px;
     min-height: 0;
 
@@ -195,8 +195,8 @@
   }
 
   .form-check-label {
-    font-size: 13px;
-    color: #374151;
+    font-size: $font-size-base;
+    color: $body-color;
   }
 }
 
@@ -206,11 +206,11 @@
   gap: 8px;
   margin-bottom: 14px;
   padding: 10px 12px;
-  border-radius: 6px;
+  border-radius: $border-radius;
   background: var(--payment-submethod-bg-hover);
   border: 1px solid var(--payment-submethod-border);
-  font-size: 13px;
-  color: #374151;
+  font-size: $font-size-sm;
+  color: $body-color;
 
   .icon {
     display: inline-flex;
@@ -232,8 +232,8 @@
   margin-top: 14px;
   padding-top: 12px;
   border-top: 1px dashed var(--payment-submethod-border);
-  font-size: 12px;
-  color: #6c757d;
+  font-size: $font-size-sm;
+  color: $body-secondary-color;
 
   .icon {
     display: inline-flex;

@@ -47,8 +47,8 @@ final class BundleConstraintTest extends TestCase
         self::assertIsString($version, 'composer.json must declare a version');
         self::assertSame(
             1,
-            preg_match('/^(\d+)\.(\d+)\.\d+$/', $version, $parts),
-            sprintf('Version "%s" is not x.y.z', $version)
+            preg_match('/^(\d+)\.(\d+)\.(?:\d+|-1)$/', $version, $parts),
+            sprintf('Version "%s" is neither x.y.z nor the pre-release placeholder x.y.-1', $version)
         );
 
         $constraint = $composer['require']['crehler/payment-bundle'] ?? null;

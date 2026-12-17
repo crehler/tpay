@@ -12,7 +12,7 @@
 
 | Komponent | Wersja |
 |---|---|
-| Shopware | 6.6.x lub 6.7.x |
+| Shopware | 6.7.1 lub nowszy (linia 6.7) |
 | PHP | 8.2, 8.3, 8.4 lub 8.5 |
 | Konto Tpay | aktywne, z dostępem do **Open API** |
 | Waluta | sklep musi obsługiwać **PLN** |

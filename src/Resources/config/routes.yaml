@@ -1,3 +1,15 @@
 api:
     resource: '../../Api/Controller'
     type: attribute
+
+legacy:
+    resource: '../../Legacy/Controller'
+    type: attribute
+
+crehler.tpay.legacy.notification:
+    path: /tpay/webhook/notify
+    methods: [POST]
+    controller: Crehler\PaymentBundle\Infrastructure\Api\NotificationController::handleNotification
+    defaults:
+        _routeScope: ['storefront']
+        auth_required: false

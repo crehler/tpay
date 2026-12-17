@@ -1,11 +1,8 @@
 {
   "main.js": {
-    "file": "js/crehler-tpay.js",
+    "file": "assets/crehler-tpay-l0sNRNKZ.js",
     "name": "crehler-tpay",
     "src": "main.js",
-    "isEntry": true,
-    "css": [
-      "css/crehler-tpay.css"
-    ]
+    "isEntry": true
   }
 }

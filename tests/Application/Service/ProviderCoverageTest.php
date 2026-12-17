@@ -13,7 +13,8 @@ namespace Crehler\Tpay\Tests\Application\Service;
 
 use Crehler\PaymentBundle\Infrastructure\Handler\AbstractPaymentMethodHandler;
 use Crehler\PaymentBundle\Infrastructure\Util\Lifecycle\ShopwarePaymentMethod;
-use Crehler\PaymentBundle\Shared\EnhancedLogger;
+use Crehler\Tpay\Infrastructure\Logger\TpayLogger;
+use Crehler\Tpay\Infrastructure\Logger\TpaySdkLogger;
 use Crehler\Tpay\Application\Service\{TpayGatewayDetailsProvider, TpayPaymentStatusProvider};
 use Crehler\Tpay\Infrastructure\Client\TpayClientFactory;
 use Crehler\Tpay\Refund\TpayRefundApiClient;
@@ -91,7 +92,7 @@ final class ProviderCoverageTest extends TestCase
     #[DataProvider('handlers')]
     public function testTheStatusProviderClaimsEveryHandler(string $handler): void
     {
-        $provider = new TpayPaymentStatusProvider($this->clientFactory(), new EnhancedLogger(new NullLogger()));
+        $provider = new TpayPaymentStatusProvider($this->clientFactory(), new TpayLogger(new NullLogger()));
 
         self::assertTrue(
             $provider->supports($this->transaction($handler)),
@@ -107,8 +108,8 @@ final class ProviderCoverageTest extends TestCase
     {
         $provider = new TpayGatewayDetailsProvider(
             $this->clientFactory(),
-            new TpayRefundApiClient(new EnhancedLogger(new NullLogger())),
-            new EnhancedLogger(new NullLogger()),
+            new TpayRefundApiClient(new TpayLogger(new NullLogger())),
+            new TpayLogger(new NullLogger()),
         );
 
         self::assertTrue(
@@ -139,7 +140,8 @@ final class ProviderCoverageTest extends TestCase
         return new TpayClientFactory(
             $this->createStub(SystemConfigService::class),
             new ArrayAdapter(),
-            new EnhancedLogger(new NullLogger()),
+            new TpayLogger(new NullLogger()),
+            new TpaySdkLogger(new TpayLogger(new NullLogger())),
         );
     }
 

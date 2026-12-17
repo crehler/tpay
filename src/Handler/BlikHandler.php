@@ -16,9 +16,10 @@ use Crehler\PaymentBundle\Application\Port\Driving\OrderTransactionServicePort;
 use Crehler\PaymentBundle\Domain\Entity\OrderTransaction\OrderTransaction;
 use Crehler\PaymentBundle\Domain\Enum\PaymentType;
 use Crehler\PaymentBundle\Infrastructure\Handler\{AbstractPaymentMethodHandler, PaymentResult};
-use Crehler\PaymentBundle\Shared\{EnhancedLogger, FinalizeTokenService};
+use Crehler\PaymentBundle\Shared\FinalizeTokenService;
 use Crehler\Tpay\Factory\TpayTransactionPayloadFactory;
 use Crehler\Tpay\Infrastructure\Client\TpayClientFactory;
+use Crehler\Tpay\Infrastructure\Logger\TpayLogger;
 use Shopware\Core\Checkout\Payment\Cart\PaymentHandler\PaymentHandlerType;
 use Shopware\Core\Checkout\Payment\Cart\PaymentTransactionStruct;
 use Shopware\Core\Framework\Context;
@@ -33,7 +34,7 @@ use function is_string;
 final class BlikHandler extends AbstractPaymentMethodHandler
 {
     public function __construct(
-        EnhancedLogger $logger,
+        TpayLogger $logger,
         RouterInterface $router,
         OrderTransactionServicePort $orderTransactionServicePort,
         FinalizeTokenService $finalizeTokenService,
@@ -108,7 +109,7 @@ final class BlikHandler extends AbstractPaymentMethodHandler
         Context $context,
     ): PaymentResult {
         ['notifyUrl' => $notificationUrl, 'returnUrl' => $returnUrl] = $this->buildPaymentUrls($orderTransaction, $transaction);
-        $blikCode = $request->get('blikCode');
+        $blikCode = $request->request->get('blikCode');
 
         $payload = $this->payloadFactory->createBlikPayload(
             orderTransaction: $orderTransaction,

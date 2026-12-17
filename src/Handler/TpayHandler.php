@@ -16,9 +16,10 @@ use Crehler\PaymentBundle\Application\Port\Driving\OrderTransactionServicePort;
 use Crehler\PaymentBundle\Domain\Entity\OrderTransaction\OrderTransaction;
 use Crehler\PaymentBundle\Domain\Enum\PaymentType;
 use Crehler\PaymentBundle\Infrastructure\Handler\{AbstractPaymentMethodHandler, PaymentResult};
-use Crehler\PaymentBundle\Shared\{EnhancedLogger, FinalizeTokenService};
+use Crehler\PaymentBundle\Shared\FinalizeTokenService;
 use Crehler\Tpay\Factory\TpayTransactionPayloadFactory;
 use Crehler\Tpay\Infrastructure\Client\TpayClientFactory;
+use Crehler\Tpay\Infrastructure\Logger\TpayLogger;
 use Shopware\Core\Checkout\Payment\Cart\PaymentTransactionStruct;
 use Shopware\Core\Framework\Context;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
@@ -45,7 +46,7 @@ use function is_string;
 final class TpayHandler extends AbstractPaymentMethodHandler
 {
     public function __construct(
-        EnhancedLogger $logger,
+        TpayLogger $logger,
         RouterInterface $router,
         OrderTransactionServicePort $orderTransactionServicePort,
         FinalizeTokenService $finalizeTokenService,

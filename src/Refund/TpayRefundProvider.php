@@ -15,12 +15,13 @@ use Crehler\PaymentBundle\Application\DTO\Refund\RefundCommand;
 use Crehler\PaymentBundle\Application\Port\Driven\RefundProviderPort;
 use Crehler\PaymentBundle\Application\Service\OrderTransactionSalesChannelResolver;
 use Crehler\PaymentBundle\Domain\ValueObjects\RefundResult;
-use Crehler\PaymentBundle\Shared\EnhancedLogger;
 use Crehler\Tpay\Handler\{BankHandler, BlikHandler, CardHandler};
 use Crehler\Tpay\Infrastructure\Client\TpayClientFactory;
+use Crehler\Tpay\Infrastructure\Logger\TpayLogger;
 use Shopware\Core\Framework\Context;
 use Throwable;
 
+use function array_keys;
 use function in_array;
 use function round;
 use function sprintf;
@@ -43,7 +44,7 @@ final class TpayRefundProvider implements RefundProviderPort
         private readonly TpayClientFactory $tpayClientFactory,
         private readonly TpayRefundApiClient $apiClient,
         private readonly OrderTransactionSalesChannelResolver $salesChannelResolver,
-        private readonly EnhancedLogger $logger,
+        private readonly TpayLogger $logger,
     ) {
     }
 
@@ -69,7 +70,7 @@ final class TpayRefundProvider implements RefundProviderPort
         } catch (Throwable $e) {
             $this->logger->error('Tpay refundable-amount guard could not verify the balance; refusing refund (fail-closed)', [
                 'gatewayPaymentId' => $command->gatewayPaymentId,
-                'exception' => $e->getMessage(),
+                'exception' => $e,
             ]);
 
             return RefundResult::failed(
@@ -110,7 +111,7 @@ final class TpayRefundProvider implements RefundProviderPort
         } catch (Throwable $e) {
             $this->logger->error('Tpay refund API call failed', [
                 'gatewayPaymentId' => $command->gatewayPaymentId,
-                'exception' => $e->getMessage(),
+                'exception' => $e,
             ]);
 
             return RefundResult::failed($e->getMessage());
@@ -119,7 +120,8 @@ final class TpayRefundProvider implements RefundProviderPort
         $this->logger->debug('Tpay refund response', [
             'orderTransactionId' => $command->orderTransactionId,
             'gatewayPaymentId' => $command->gatewayPaymentId,
-            'result' => $result,
+            'result' => $result['result'] ?? null,
+            'responseKeys' => array_keys($result),
         ]);
 
         if (($result['result'] ?? null) !== 'success') {

@@ -12,25 +12,18 @@ declare(strict_types=1);
 namespace Crehler\Tpay\Subscriber;
 
 use Crehler\PaymentBundle\Infrastructure\Configuration\PaymentBundleConfigService;
-use Crehler\Tpay\Handler\CardHandler;
+use Crehler\Tpay\Provider\TpayCardFormPublicKeyProvider;
 use Crehler\Tpay\Struct\TpayCardFormStruct;
-use Shopware\Core\System\SystemConfig\SystemConfigService;
 use Shopware\Storefront\Page\Account\Order\AccountEditOrderPageLoadedEvent;
 use Shopware\Storefront\Page\Checkout\Confirm\CheckoutConfirmPageLoadedEvent;
 use Symfony\Component\DependencyInjection\Attribute\Autoconfigure;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
-use function trim;
-
 #[Autoconfigure(tags: [['name' => 'kernel.event_subscriber']])]
 final readonly class TpayCardFormPageSubscriber implements EventSubscriberInterface
 {
-    private const PUBLIC_KEY_CONFIG = 'CrehlerTpay.config.cardsApiPublicKey';
-    private const SANDBOX_PUBLIC_KEY_CONFIG = 'CrehlerTpay.config.sandboxCardsApiPublicKey';
-    private const ENABLE_SANDBOX_CONFIG = 'CrehlerTpay.config.enableSandbox';
-
     public function __construct(
-        private SystemConfigService $systemConfigService,
+        private TpayCardFormPublicKeyProvider $publicKeyProvider,
         private PaymentBundleConfigService $bundleConfigService,
     ) {
     }
@@ -48,7 +41,7 @@ final readonly class TpayCardFormPageSubscriber implements EventSubscriberInterf
         $context = $event->getSalesChannelContext();
         $paymentMethod = $context->getPaymentMethod();
 
-        if ($paymentMethod->getHandlerIdentifier() !== CardHandler::class) {
+        if (!$this->publicKeyProvider->supports($paymentMethod->getHandlerIdentifier())) {
             return;
         }
 
@@ -58,12 +51,9 @@ final readonly class TpayCardFormPageSubscriber implements EventSubscriberInterf
             return;
         }
 
-        $sandbox = $this->systemConfigService->getBool(self::ENABLE_SANDBOX_CONFIG, $salesChannelId);
-        $publicKeyConfig = $sandbox ? self::SANDBOX_PUBLIC_KEY_CONFIG : self::PUBLIC_KEY_CONFIG;
+        $publicKey = $this->publicKeyProvider->getPublicKey($salesChannelId);
 
-        $publicKey = trim((string) $this->systemConfigService->get($publicKeyConfig, $salesChannelId));
-
-        if ($publicKey === '') {
+        if ($publicKey === null) {
             return;
         }
 

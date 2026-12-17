@@ -4,3 +4,5 @@
 /.php-cs-fixer.cache
 /.phpunit.result.cache
 /site/
+.php-cs-fixer.cache
+/var/

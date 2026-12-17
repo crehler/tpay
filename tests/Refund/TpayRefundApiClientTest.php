@@ -11,10 +11,11 @@ declare(strict_types=1);
 
 namespace Crehler\Tpay\Tests\Refund;
 
-use Crehler\PaymentBundle\Shared\EnhancedLogger;
+use Crehler\Tpay\Infrastructure\Logger\TpayLogger;
 use Crehler\Tpay\Refund\TpayRefundApiClient;
 use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
 use RuntimeException;
 
 final class TpayRefundApiClientTest extends TestCase
@@ -106,7 +107,7 @@ final class TpayRefundApiClientTest extends TestCase
 
     private function client(): TpayRefundApiClient
     {
-        return new TpayRefundApiClient($this->createMock(EnhancedLogger::class));
+        return new TpayRefundApiClient(new TpayLogger(new NullLogger()));
     }
 
     /**
